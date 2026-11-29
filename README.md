@@ -1,8 +1,14 @@
-# Unofficial Beads — AU / VST3 port (work in progress)
+# Unofficial Beads — AU / VST3 port
 
 A plugin wrapper around the Mutable Instruments **Beads** DSP, taken from the open-source
 release (`insolentconstruct/eurorack`, `beads/` + `stmlib/`). Not a Mutable Instruments product.
 Don't contact Emilie Gillet or Mutable Instruments about it.
+
+## Status (29 Nov 2026)
+**Confirmed by the owner in Logic Pro**, on the M4 Mac mini and the Intel Mac (macOS 12.7): it loads and works; MIDI-gated grains work (Instrument slot plus Side Chain routing);
+in synth mode the grains are audible, two GrainKontrol wavetable exports and other loaded wavetables play, and settings survive saving and reopening; the Pitch Snap readout shows the snapped note.
+**Not yet reported by ear:** MIDI Pitch, Drone, Pitch Scale, Soft Grain Edges and the eight factory presets. **Not possible:** an A/B against the hardware (the owner does not have a Beads module).
+The detailed lists of what the automated tests cover are further down.
 
 ## Easiest: let GitHub build it
 Push this folder to a GitHub repo. `.github/workflows/build.yml` builds the AU and VST3 on a macOS runner;

@@ -101,6 +101,11 @@ class GranularProcessor {
     }
   }
   
+  // Plugin addition (read only): how many frames of the delay line hold recorded audio.
+  inline int duration(bool mono) const {
+    return mono ? mono_delay_line_.duration() : stereo_delay_line_.duration();
+  }
+
   inline int* mutable_delay_write_ptr(bool mono) {
     return mono
         ? mono_delay_line_.mutable_write_ptr()

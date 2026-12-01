@@ -249,3 +249,78 @@ void BeadsEngine::process (const float* inL, const float* inR, float* outL, floa
         hostQHead = 0;
     }
 }
+
+
+// ---------------------------------------------------------------------------------------------------------------
+// The picture of the recording buffer. The delay line stores its frames in three layouts (16-bit, packed 12-bit, mu-law
+// 8-bit; stereo, or mono with twice the frames) across three 256 KB banks. The newest frame sits just above the write
+// pointer, older ones further up (wrapping). The item types are the firmware's own, so the bit layout is exact.
+namespace
+{
+    constexpr size_t kBankBytes = 262144;
+
+    template <beads::Resolution R, int C>
+    void decodePeaks (const uint8_t* const* banks, int maxDelay, int writePtr, int recorded, int n, float* peaks)
+    {
+        using Item = beads::Item<R, C>;
+        const size_t perBank = kBankBytes / sizeof (Item);
+        auto frameAt = [&] (int index)
+        {
+            const size_t item = (size_t) (index / Item::bundle_size);
+            const Item& it = reinterpret_cast<const Item*> (banks[item / perBank])[item % perBank];
+            return it.value (index % Item::bundle_size);
+        };
+        for (int x = 0; x < n; ++x)
+        {
+            const int back = n - 1 - x;
+            const int d0 = (int) ((long long) back * maxDelay / n) + 1;
+            const int d1 = (int) ((long long) (back + 1) * maxDelay / n);
+            if (d0 > recorded) { peaks[x] = 0.0f; continue; }
+            const int step = std::max (1, (d1 - d0 + 1) / 24);
+            float m = 0.0f;
+            for (int d = d0; d <= std::min (d1, recorded); d += step)
+            {
+                const auto f = frameAt ((writePtr + d) % maxDelay);
+                m = std::max (m, std::max (std::fabs (f.l), std::fabs (f.r)));
+            }
+            peaks[x] = std::min (1.0f, m);
+        }
+    }
+}
+
+void BeadsEngine::readPicture (float* peaks, PictureInfo& info) const
+{
+    using namespace beads;
+    for (int i = 0; i < kPictureSlices; ++i) peaks[i] = 0.0f;
+    info = PictureInfo();
+    if (curSource != AudioIn || curMedia < 0) return;
+
+    const int media = (int) proc->media();
+    const bool mono = proc->mono();
+    const int writePtr = *proc->mutable_delay_write_ptr();
+    const int recorded = proc->delay_duration();
+    // frames in the line for this quality (the template sizes in processor.h; mono holds twice as many)
+    static const int frames[4] = { (int) (kDelayBufferSizeBits / 16), (int) (kDelayBufferSizeBits / 24),
+                                   (int) (kDelayBufferSizeBits / 24), (int) (kDelayBufferSizeBits / 32) };
+    const int maxDelay = frames[media] * (mono ? 2 : 1);
+    if (writePtr < 0 || writePtr >= maxDelay) return;
+    const double rate = (double) proc->sample_rate() / (double) proc->ratio();
+    const uint8_t* banks[3] = { delayBuf1.data(), delayBuf1.data() + 256 * 1024, delayBuf2.data() };
+
+    switch (media)
+    {
+        case DirtyTape:      mono ? decodePeaks<RESOLUTION_8_BIT, 1>  (banks, maxDelay, writePtr, recorded, kPictureSlices, peaks)
+                                  : decodePeaks<RESOLUTION_8_BIT, 2>  (banks, maxDelay, writePtr, recorded, kPictureSlices, peaks); break;
+        case CleanTape:
+        case VintageDigital: mono ? decodePeaks<RESOLUTION_12_BIT, 1> (banks, maxDelay, writePtr, recorded, kPictureSlices, peaks)
+                                  : decodePeaks<RESOLUTION_12_BIT, 2> (banks, maxDelay, writePtr, recorded, kPictureSlices, peaks); break;
+        default:             mono ? decodePeaks<RESOLUTION_16_BIT, 1> (banks, maxDelay, writePtr, recorded, kPictureSlices, peaks)
+                                  : decodePeaks<RESOLUTION_16_BIT, 2> (banks, maxDelay, writePtr, recorded, kPictureSlices, peaks); break;
+    }
+    info.valid = true;
+    info.delayMode = proc->delay_mode();
+    info.media = media;
+    info.mono = mono;
+    info.seconds = (double) maxDelay / rate;
+    info.recordedSeconds = (double) std::min (recorded, maxDelay) / rate;
+}

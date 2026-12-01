@@ -42,6 +42,17 @@ public:
     void resetBank (int bank);                    // back to the factory bank
     bool isUserBank (int bank) const;
     juce::String describeBank (int bank) const;   // "Factory" or "User: file name"
+    // The 16 waves of a bank in the stored form (WavetableLoader::kBankValues values), user or factory. For the panel's strip.
+    void copyBank (int bank, int16_t* out) const;
+    // The recording buffer drawn as peaks, for the panel's waveform strip (message thread; read only).
+    void readPicture (float* peaks, BeadsEngine::PictureInfo& info) const { engine.readPicture (peaks, info); }
+
+    // The panel's size (the Zoom menu), saved with the project. Index into kZooms.
+    static constexpr int kNumZooms = 5;
+    static constexpr float kZooms[kNumZooms] = { 0.75f, 1.0f, 1.25f, 1.5f, 2.0f };
+    static constexpr int kDefaultZoom = 1;        // 100%
+    int getZoom() const { return zoom.load(); }
+    void setZoom (int z) { zoom = juce::jlimit (0, kNumZooms - 1, z); }
 
 private:
     struct UserBank { bool loaded = false; juce::String name; std::vector<int16_t> data; };
@@ -56,6 +67,7 @@ private:
     std::vector<float> scratchL, scratchR;
     NoteTracker notes;
     int currentProgram = 0;
+    std::atomic<int> zoom { kDefaultZoom };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BeadsAudioProcessor)
 };

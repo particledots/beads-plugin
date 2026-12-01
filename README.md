@@ -1,18 +1,20 @@
-# Unofficial Beads — AU / VST3 port
+# Thirty Heads — AU / VST3 port (formerly "Unofficial Beads")
 
 A plugin wrapper around the Mutable Instruments **Beads** DSP, taken from the open-source
 release (`insolentconstruct/eurorack`, `beads/` + `stmlib/`). Not a Mutable Instruments product.
 Don't contact Emilie Gillet or Mutable Instruments about it.
 
-## Status (29 Nov 2026)
-**Confirmed by the owner in Logic Pro**, on the M4 Mac mini and the Intel Mac (macOS 12.7): it loads and works; MIDI-gated grains work (Instrument slot plus Side Chain routing);
+## Status (30 Nov 2026)
+**Version 0.2.0 (new name, new panel, waveform strip) is in test:** it has not been confirmed by the owner in Logic yet. Results are written in `CHANGELOG.md` and `claude/beads-status.md` once he has tested it.
+The sound code is unchanged (checked: 2.4 million output samples are bit-for-bit the same as before, in all four Qualities, mono and stereo, both sources).
+What follows in this section was confirmed on the previous version (0.1.0, "Unofficial Beads"). **Confirmed by the owner in Logic Pro**, on the M4 Mac mini and the Intel Mac (macOS 12.7): it loads and works; MIDI-gated grains work (Instrument slot plus Side Chain routing);
 in synth mode the grains are audible, two GrainKontrol wavetable exports and other loaded wavetables play, and settings survive saving and reopening; the Pitch Snap readout shows the snapped note.
 **Not yet reported by ear:** MIDI Pitch, Drone, Pitch Scale, Soft Grain Edges and the eight factory presets. **Not possible:** an A/B against the hardware (the owner does not have a Beads module).
 The detailed lists of what the automated tests cover are further down.
 
 ## Easiest: let GitHub build it
 Push this folder to a GitHub repo. `.github/workflows/build.yml` builds the AU and VST3 on a macOS runner;
-download `Beads-macOS` from the run's Artifacts (Actions tab > latest run). `INSTALL.txt` inside covers the install.
+download `Thirty-Heads-macOS` from the run's Artifacts (Actions tab > latest run). `INSTALL.txt` inside covers the install.
 
 ## Build it yourself (macOS, for Logic Pro)
 
@@ -25,13 +27,29 @@ cmake --build build --config Release -j
 First configure downloads JUCE 8.0.6 (about 100 s). With `COPY_PLUGIN_AFTER_BUILD` on, the AU lands in
 `~/Library/Audio/Plug-Ins/Components/` and the VST3 in `~/Library/Audio/Plug-Ins/VST3/`.
 Then in Logic: Settings > Plug-in Manager > rescan, or run `killall -9 AudioComponentRegistrar`.
-It shows up as "particledots: Unofficial Beads". The AU is declared as a *MIDI-controlled effect*
+It shows up as "particledots: Thirty Heads" (the plugin and manufacturer codes, `Bead` / `Ptdt`, are the same as for "Unofficial Beads", so saved projects keep loading; remove the old `Unofficial Beads.component` first, see `INSTALL.txt` in the download). The AU is declared as a *MIDI-controlled effect*
 (`aumf`), so Logic offers it in the MIDI-controlled-effects slot of a channel strip (needed for the MIDI gate).
 
 An unsigned local build may need `xattr -dr com.apple.quarantine` on the bundle, or ad-hoc signing:
 `codesign --force --deep -s - "<bundle>"`.
 
 Headless DSP test (any OS): `cmake --build build --target engine_test && build/engine_test`
+Headless test of the waveform strip's picture of the buffer: `cmake --build build --target picture_test && build/picture_test`
+Panel and plugin-layer check without a host (needs JUCE's Linux libraries): `cmake -S . -B check-build -DBEADS_BUILD_PLUGIN=OFF -DBEADS_BUILD_CHECK=ON && cmake --build check-build --target BeadsCheck && check-build/BeadsCheck_artefacts/Release/BeadsCheck`;
+add `--snapshot <folder>` to write pictures of the panel.
+
+## The panel (0.2.0)
+
+The look is the Anamnesis "gold sections" look (black panel, gold hairline frames with titles set into the top line, cream knobs in gold range arcs, blue lamps only for what is on or chosen, Marcellus title, Space Grotesk labels; fonts are built in, licences in `Fonts/`).
+It is 860 x 644 units and scaled by the **Zoom** menu at the top right (75 / 100 / 125 / 150 / 200 %; 100 % by default; saved with the project, an old project opens at 100 %).
+Only the look changed: every control keeps its name, order, range and behaviour (the control list is compared with the shipped one on every build). The factory presets stay in Logic's own preset menu.
+Sections: WAVEFORM, GRAINS (the four main knobs with their Mod knobs), SEEDING (Density, Grain Gate, Seed), MIX (Feedback, Dry/Wet, Reverb), MEMORY (Quality, Freeze, Mono), TUNING (Pitch Snap, Pitch Scale), SOURCE (Source, Bank, Load wavetable, Reset bank, and the bank's text) and OPTIONS (Soft grain edges, MIDI pitch, Drone).
+Greyed as before: Feedback in synth mode; Bank, MIDI Pitch and Drone while the source is Audio In; Quality, Mono and Source while Freeze is on.
+
+**The waveform strip** (what the lines mean):
+* *Audio In:* the strip is a picture of the module's own recording buffer, read straight from it (so it is what the grains can play, in the Quality's format), oldest at the left, "now" at the right; its length is the buffer's (Digital 4 s, Vintage digital 8 s, Clean tape 10.7 s, Dirty tape 16 s; twice that in Mono). The blue line is where **Time** points (Time x the length, counted back from now); the pale block from it towards "now" is the **grain length that Size sets** (the stretch of the buffer a grain covers, before Pitch); the gold lines from the Time and Size knobs lead to them. The dotted gold line from **Feedback** runs to the "now" end because Feedback is what is written back into the buffer. When Size is fully up the module enters its delay mode (Time then sets delay times, not a place in the buffer), and the strip says so instead of drawing a marker.
+* *Wavetable Synth:* the strip shows the 16 waves of the chosen bank (your own loaded wavetable if there is one); the blue lamp and bright wave are the one **Time** points at (Time sweeps the bank). The picture shows the wave nearest the Time knob: Time Mod's random wandering is not drawn.
+* Reading the buffer while the audio runs is read-only and cannot change the sound. It can show one slice wrong for one update at worst.
 
 ## Parameters (mapped from the panel)
 
@@ -107,11 +125,11 @@ worked out from these files and the factory table, not from GrainKontrol's sourc
   how the tape modes behave with those settings, or a bug. It needs a listen in Logic before anyone changes anything.
 * The vendored source is the `insolentconstruct/eurorack` master as of Oct 2026. The zip's README says its firmware has "one change to
   grain stealing"; I couldn't find that changelog in the repo, so I haven't confirmed the vendored source includes it.
-* The UI is a basic custom panel (knobs, switches, menus). It is functional rather than polished.
+* The panel has been checked by a program that draws it at every size (text fit, title fit in the drawn pixels, the live-update cost), not by eye on a Mac until the owner has looked at it in Logic.
 
 ## Licensing
 
 `third_party/` is MIT-licensed code by Emilie Gillet (copyright notices kept in the file headers; `third_party/stmlib/LICENSE`).
 Keep those notices if you redistribute. `THIRD-PARTY-LICENSES.txt` (also copied into the downloadable zip) carries the MIT text.
-A few small files under `third_party/beads/dsp/` were extended with a `SetSoftEdges` option (marked "Plugin addition" in the source). `wavetable_granular_player.h` has its debug `printf` switched off, and the wavetable voice, grain, player and `synth.h` read their wavetables from a settable pointer instead of the fixed array (all marked "Plugin addition" / "Plugin change"). `tests/data/bank-12-fm-8-1.wav` is a test file derived from the MIT-licensed factory wavetables. The hardware design is CC-BY-SA; none of it is used here. The wrapper code in `src/` has
+A few small files under `third_party/beads/dsp/` were extended with a `SetSoftEdges` option (marked "Plugin addition" in the source). Since 0.2.0 `granular_processor.h` and `processor.h` also have three read-only accessors (`duration`, `delay_mode`, `delay_duration`) so the panel can draw the buffer; they change no sound. `wavetable_granular_player.h` has its debug `printf` switched off, and the wavetable voice, grain, player and `synth.h` read their wavetables from a settable pointer instead of the fixed array (all marked "Plugin addition" / "Plugin change"). `tests/data/bank-12-fm-8-1.wav` is a test file derived from the MIT-licensed factory wavetables. The hardware design is CC-BY-SA; none of it is used here. The panel fonts (Space Grotesk, Marcellus) are SIL Open Font Licence 1.1 (`Fonts/OFL-*.txt`; copied into the download). The wrapper code in `src/` has
 no licence assigned yet. JUCE is used under its own licence terms (AGPLv3 / commercial); check them before distributing builds.

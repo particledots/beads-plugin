@@ -15,19 +15,37 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCOPY_PLUGIN_AFTER_BUILD=OFF -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
 
-      - name: Build engine test, then run it
+      - name: Build engine test and picture test, then run them
+        shell: bash {0}
         run: |
           # Failures are also written as annotations (shown on the run page and readable through the API).
-          cmake --build build --target engine_test -j4 > build_log.txt 2>&1 || {
+          cmake --build build --target engine_test picture_test -j4 > build_log.txt 2>&1 || {
             grep -E "error|Error" build_log.txt | head -8 | while IFS= read -r line; do echo "::error::BUILD: $line"; done
             tail -5 build_log.txt; exit 1; }
-          ./build/engine_test > test_log.txt 2>&1; code=$?
-          cat test_log.txt
-          grep -E "FAIL" test_log.txt | head -8 | while IFS= read -r line; do echo "::error::TEST: $line"; done
-          exit $code
+          rc=0
+          for t in engine_test picture_test; do
+            ./build/$t > test_log.txt 2>&1; code=$?
+            cat test_log.txt
+            grep -E "FAIL" test_log.txt | head -8 | while IFS= read -r line; do echo "::error::$t: $line"; done
+            [ $code -ne 0 ] && rc=$code
+          done
+          exit $rc
 
       - name: Build AU + VST3
         run: cmake --build build --target Beads_AU Beads_VST3 -j4
+
+      - name: "Check the plug-in identity (must not change; saved projects find the plug-in by it)"
+        run: |
+          P=build/Beads_artefacts/Release/AU/"Thirty Heads.component"/Contents/Info.plist
+          [ -f "$P" ] || { echo "::error::AU bundle Thirty Heads.component not found"; ls build/Beads_artefacts/Release/AU; exit 1; }
+          get() { /usr/libexec/PlistBuddy -c "Print :AudioComponents:0:$1" "$P"; }
+          ok=0
+          [ "$(get type)" = "aumf" ] || { echo "::error::AU type is $(get type), expected aumf"; ok=1; }
+          [ "$(get subtype)" = "Bead" ] || { echo "::error::AU subtype is $(get subtype), expected Bead"; ok=1; }
+          [ "$(get manufacturer)" = "Ptdt" ] || { echo "::error::AU manufacturer is $(get manufacturer), expected Ptdt"; ok=1; }
+          [ "$(get name)" = "particledots: Thirty Heads" ] || { echo "::error::AU name is $(get name), expected particledots: Thirty Heads"; ok=1; }
+          echo "AU identity: $(get type) $(get subtype) $(get manufacturer) / $(get name)"
+          exit $ok
 
       - name: Ad-hoc sign (lets Apple silicon load an unsigned build)
         run: |
@@ -37,30 +55,72 @@ jobs:
 
       - name: Package
         run: |
-          mkdir -p dist
-          cp -R build/Beads_artefacts/Release/AU/*.component dist/
-          cp -R build/Beads_artefacts/Release/VST3/*.vst3 dist/
-          cp THIRD-PARTY-LICENSES.txt dist/
-          lipo -archs dist/*.component/Contents/MacOS/*
+          mkdir -p Thirty-Heads-macOS
+          cp -R build/Beads_artefacts/Release/AU/*.component Thirty-Heads-macOS/
+          cp -R build/Beads_artefacts/Release/VST3/*.vst3 Thirty-Heads-macOS/
+          cp THIRD-PARTY-LICENSES.txt Thirty-Heads-macOS/
+          cp Fonts/OFL-*.txt Thirty-Heads-macOS/
+          lipo -archs Thirty-Heads-macOS/*.component/Contents/MacOS/*
           # Show the minimum macOS version baked into each slice (should say 11.0):
-          for a in arm64 x86_64; do echo "== $a"; lipo -thin $a dist/*.component/Contents/MacOS/* -output /tmp/slice_$a; otool -l /tmp/slice_$a | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN" | grep -E "minos|version"; done
-          cat > dist/INSTALL.txt <<'TXT'
+          for a in arm64 x86_64; do echo "== $a"; lipo -thin $a Thirty-Heads-macOS/*.component/Contents/MacOS/* -output /tmp/slice_$a; otool -l /tmp/slice_$a | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN" | grep -E "minos|version"; done
+          cat > Thirty-Heads-macOS/INSTALL.txt <<'TXT'
+          THIRTY HEADS (was "Unofficial Beads"; same plug-in inside, new name and a new panel)
           1. Unzip.
-          2. Open Terminal and run:   xattr -dr com.apple.quarantine ~/Downloads/Beads-macOS/*
+          2. FIRST delete the old copies, because the old and new share the same plug-in identity and Logic would
+             otherwise get confused:
+               ~/Library/Audio/Plug-Ins/Components/Unofficial Beads.component
+               ~/Library/Audio/Plug-Ins/VST3/Unofficial Beads.vst3
+             (also in /Library/Audio/Plug-Ins/... if you ever put them there; the easy installer below removes the .component for you)
+          3. Open Terminal and run:   xattr -dr com.apple.quarantine ~/Downloads/Thirty-Heads-macOS/*
              (adjust the path if you unzipped elsewhere; this clears the "downloaded from internet" block)
-          3. Copy "Unofficial Beads.component" to  ~/Library/Audio/Plug-Ins/Components/
-             Copy "Unofficial Beads.vst3"       to  ~/Library/Audio/Plug-Ins/VST3/
-          4. In Logic: Settings > Plug-in Manager > rescan. Look for "particledots: Unofficial Beads"
+          4. Copy "Thirty Heads.component" to  ~/Library/Audio/Plug-Ins/Components/
+             Copy "Thirty Heads.vst3"       to  ~/Library/Audio/Plug-Ins/VST3/
+          5. In Logic: Settings > Plug-in Manager > rescan. Look for "particledots: Thirty Heads"
              (use a MIDI-controlled effect slot if you want the MIDI gate).
+             If Logic still lists the old name, select it in the Plug-in Manager and choose "Reset & Rescan Selection".
           TXT
-          # Easy installer for Logic (double-click; same file in every Unofficial plugin)
-          cp tools/install/Install-Unofficial-Plugin.command dist/
-          chmod +x dist/Install-Unofficial-Plugin.command
-          if [ -f dist/INSTALL.txt ]; then printf '\nEASY INSTALL (Logic, Audio Unit): double-click Install-Unofficial-Plugin.command in this folder. It asks for your Mac password once.\n' >> dist/INSTALL.txt; fi
-          [ -x dist/Install-Unofficial-Plugin.command ] || { echo "::error::PACKAGE missing Install-Unofficial-Plugin.command"; exit 1; }
-          ditto -c -k --keepParent dist Beads-macOS.zip
+          # Easy installer for Logic (double-click)
+          cp tools/install/Install-Unofficial-Plugin.command Thirty-Heads-macOS/
+          chmod +x Thirty-Heads-macOS/Install-Unofficial-Plugin.command
+          printf '\nEASY INSTALL (Logic, Audio Unit): double-click Install-Unofficial-Plugin.command in this folder. It asks for your Mac password once.\n' >> Thirty-Heads-macOS/INSTALL.txt
+          [ -x Thirty-Heads-macOS/Install-Unofficial-Plugin.command ] || { echo "::error::PACKAGE missing Install-Unofficial-Plugin.command"; exit 1; }
+          ditto -c -k --keepParent Thirty-Heads-macOS Thirty-Heads-macOS.zip
+          ls -l Thirty-Heads-macOS Thirty-Heads-macOS.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Beads-macOS
-          path: Beads-macOS.zip
+          name: Thirty-Heads-macOS
+          path: Thirty-Heads-macOS.zip
+
+  # The panel and the plug-in layer without a host (control list, saved projects, panel fit, title pixels, strip, drawing cost).
+  # Also writes pictures of the panel. Runs on Linux because it needs no Mac.
+  plugin-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev
+      - name: Configure
+        run: cmake -S . -B check-build -DCMAKE_BUILD_TYPE=Release -DBEADS_BUILD_PLUGIN=OFF -DBEADS_BUILD_CHECK=ON
+      - name: Build BeadsCheck
+        run: cmake --build check-build --target BeadsCheck -j4
+      - name: Run BeadsCheck
+        shell: bash {0}
+        run: |
+          CHK=$(find check-build -name BeadsCheck -type f | head -1)
+          "$CHK" > check.log 2>&1; rc=$?; cat check.log
+          if [ $rc -ne 0 ]; then grep -n "FAIL" check.log | head -15 | while IFS= read -r l; do echo "::error::BeadsCheck: $l"; done; fi
+          echo "::notice::BEADSCHECK: $(grep -h 'plugin checks:' check.log | head -n 1)"
+          grep -hE "^(title|control list|saved projects|panel:|panel texts|strip|drawing)" check.log | while IFS= read -r l; do echo "::notice::BEADSCHECK: $l"; done
+          exit $rc
+      - name: Panel pictures
+        run: |
+          CHK=$(find check-build -name BeadsCheck -type f | head -1)
+          "$CHK" --snapshot panel-pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: panel-pictures
+          path: panel-pictures

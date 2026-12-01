@@ -74,6 +74,21 @@ public:
     const int16_t* currentWavetables() const { return wavetables.data(); }
     static const int16_t* factoryBank (int bank);
 
+    // --- Picture of the recording buffer (for the panel's waveform strip) ---
+    // Called from the message thread while the audio thread runs: it only reads. A torn read can show one slice wrong
+    // for one update; it never touches the sound. peaks[0] = oldest, peaks[kPictureSlices-1] = newest, each 0..1.
+    static constexpr int kPictureSlices = 406;
+    struct PictureInfo
+    {
+        bool valid = false;           // false while the synth is the source, or before the first block
+        bool delayMode = false;       // Size fully up: Time then sets delay times, not a place in the buffer
+        int media = Digital;
+        bool mono = false;
+        double seconds = 4.0;         // the whole buffer
+        double recordedSeconds = 0.0; // how much of it holds audio so far
+    };
+    void readPicture (float* peaks, PictureInfo& info) const;
+
 private:
     struct Frame { float l, r; uint8_t gate; };
 

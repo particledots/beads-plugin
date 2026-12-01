@@ -1,0 +1,24 @@
+0 time v1 | Time | range 0.0000..1.0000 step 0.0001 | default 0.500000
+1 size v1 | Size | range 0.0000..1.0000 step 0.0001 | default 0.500000
+2 shape v1 | Shape | range 0.0000..1.0000 step 0.0001 | default 0.500000
+3 pitch v1 | Pitch | range -48.0000..48.0000 step 0.0100 | default 0.000000
+4 time_mod v1 | Time Mod | range -1.0000..1.0000 step 0.0001 | default 0.000000
+5 size_mod v1 | Size Mod | range -1.0000..1.0000 step 0.0001 | default 0.000000
+6 shape_mod v1 | Shape Mod | range -1.0000..1.0000 step 0.0001 | default 0.000000
+7 pitch_mod v1 | Pitch Mod | range -1.0000..1.0000 step 0.0001 | default 0.000000
+8 density v1 | Density | range 0.0000..1.0000 step 0.0001 | default 0.750000
+9 feedback v1 | Feedback | range 0.0000..1.0000 step 0.0001 | default 0.200000
+10 dry_wet v1 | Dry/Wet | range 0.0000..1.0000 step 0.0001 | default 0.500000
+11 reverb v1 | Reverb | range 0.0000..1.0000 step 0.0001 | default 0.200000
+12 freeze v1 | Freeze | range 0.0000..1.0000 step 1.0000 | default 0.000000 | switch
+13 seed_mode v1 | Grain Gate | range 0.0000..2.0000 step 1.0000 | default 0.000000 | choices Free-run;MIDI gate;Manual
+14 seed v1 | Seed (manual) | range 0.0000..1.0000 step 1.0000 | default 0.000000 | switch
+15 media v1 | Quality | range 0.0000..3.0000 step 1.0000 | default 3.000000 | choices Dirty tape;Clean tape;Vintage digital;Digital
+16 mono v1 | Mono | range 0.0000..1.0000 step 1.0000 | default 0.000000 | switch
+17 pitch_snap_mode v5 | Pitch Snap | range 0.0000..2.0000 step 1.0000 | default 0.000000 | choices Off;Steps;Semitones
+18 soft_edges v2 | Soft Grain Edges | range 0.0000..1.0000 step 1.0000 | default 0.000000 | switch
+19 source v2 | Source | range 0.0000..1.0000 step 1.0000 | default 0.000000 | choices Audio In;Wavetable Synth
+20 bank v2 | Wavetable Bank | range 0.0000..11.0000 step 1.0000 | default 0.000000 | choices 1;2;3;4;5;6;7;8;9;10;11;12
+21 midi_pitch v3 | MIDI Pitch | range 0.0000..1.0000 step 1.0000 | default 1.000000 | switch
+22 drone v3 | Drone | range 0.0000..1.0000 step 1.0000 | default 0.000000 | switch
+23 pitch_scale v4 | Pitch Scale | range 0.0000..28.0000 step 1.0000 | default 0.000000 | choices Off;Major (Ionian);Dorian;Phrygian;Lydian;Mixolydian;Aeolian (Natural Minor);Locrian;Harmonic Minor;Melodic Minor;Harmonic Major;Hungarian Minor;Phrygian Dominant;Double Harmonic (Byzantine);Neapolitan Minor;Neapolitan Major;Enigmatic;Major Pentatonic;Minor Pentatonic;Blues;Hirajoshi;In Sen;Kumoi;Iwato;Whole Tone;Octatonic (Whole-Half);Octatonic (Half-Whole);Prometheus;Chromatic

@@ -108,6 +108,18 @@ class Processor {
     return processor_vintage_digital_.delay_buffer_raw_bytes(mono_, offset);
   }
   
+  // Plugin addition (read only, for the panel's waveform strip).
+  inline bool delay_mode() const { return delay_mode_transition_ > 0.0f; }
+  inline int delay_duration() const {
+    switch (media_) {
+      case MEDIA_DIRTY_TAPE: return processor_dirty_tape_.duration(mono_);
+      case MEDIA_CLEAN_TAPE: return processor_clean_tape_.duration(mono_);
+      case MEDIA_VINTAGE_DIGITAL: return processor_vintage_digital_.duration(mono_);
+      case MEDIA_DIGITAL:
+      default: return processor_digital_.duration(mono_);
+    }
+  }
+
   inline int* mutable_delay_write_ptr() {
     switch (media_) {
       case MEDIA_DIRTY_TAPE:

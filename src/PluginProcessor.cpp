@@ -204,7 +204,7 @@ void BeadsAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
 
 juce::AudioProcessorEditor* BeadsAudioProcessor::createEditor()
 {
-    return new BeadsEditor (*this);
+    return new ThirtyHeadsEditor (*this);
 }
 
 bool BeadsAudioProcessor::loadBankFromFile (int bank, const juce::File& file, juce::String& message)
@@ -254,11 +254,27 @@ juce::String BeadsAudioProcessor::describeBank (int bank) const
     return "Factory";
 }
 
+void BeadsAudioProcessor::copyBank (int bank, int16_t* out) const
+{
+    bank = juce::jlimit (0, BeadsEngine::kNumBanks - 1, bank);
+    {
+        const juce::ScopedLock sl (bankLock);
+        const auto& u = userBanks[(size_t) bank];
+        if (u.loaded && u.data.size() == (size_t) WavetableLoader::kBankValues)
+        {
+            std::memcpy (out, u.data.data(), sizeof (int16_t) * (size_t) WavetableLoader::kBankValues);
+            return;
+        }
+    }
+    std::memcpy (out, BeadsEngine::factoryBank (bank), sizeof (int16_t) * (size_t) WavetableLoader::kBankValues);
+}
+
 // The banks you load are saved inside the host project (as base64 inside the plugin state), so a Logic
 // project keeps working if the original WAV files move or are deleted. Each bank is about 11 KB.
 void BeadsAudioProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     auto state = apvts.copyState();
+    state.setProperty ("zoom", zoom.load(), nullptr);       // the panel's size (a setting of the panel, not a control)
     for (int i = state.getNumChildren(); --i >= 0;)
         if (state.getChild (i).hasType ("USERBANK")) state.removeChild (i, nullptr);
 
@@ -284,6 +300,8 @@ void BeadsAudioProcessor::setStateInformation (const void* data, int size)
     if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return;
 
     auto vt = juce::ValueTree::fromXml (*xml);
+    if (vt.hasProperty ("zoom")) setZoom ((int) vt["zoom"]);   // projects saved before 0.2.0 have none: they stay at 100%
+    vt.removeProperty ("zoom", nullptr);
     std::array<UserBank, 12> incoming;
     for (int i = vt.getNumChildren(); --i >= 0;)
     {

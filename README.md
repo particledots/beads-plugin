@@ -5,11 +5,10 @@ release (`insolentconstruct/eurorack`, `beads/` + `stmlib/`). Not a Mutable Inst
 Don't contact Emilie Gillet or Mutable Instruments about it.
 
 ## Status (30 Nov 2026)
-**Version 0.2.0 (new name, new panel, waveform strip) is in test:** it has not been confirmed by the owner in Logic yet. Results are written in `CHANGELOG.md` and `claude/beads-status.md` once he has tested it.
+**Version 0.2.0 (Thirty Heads: new name, new panel, waveform strip) is confirmed by the owner in Logic Pro on the Intel Mac (macOS 12.7), 30 Nov 2026:** it installs and shows under the new name; the strip fills with the played sound and follows Time and Size; the Zoom menu resizes the window and keeps it in proportion; Wavetable Synth mode shows the 16 waves, Time moves the bright one, Feedback greys out and several banks work; an older project opens with its knobs as saved. **Not yet tried on the M4 Mac mini.** Green build: run 46573235004 (commit e2b8878), 170 panel checks and 67 strip checks.
 The sound code is unchanged (checked: 2.4 million output samples are bit-for-bit the same as before, in all four Qualities, mono and stereo, both sources).
-What follows in this section was confirmed on the previous version (0.1.0, "Unofficial Beads"). **Confirmed by the owner in Logic Pro**, on the M4 Mac mini and the Intel Mac (macOS 12.7): it loads and works; MIDI-gated grains work (Instrument slot plus Side Chain routing);
-in synth mode the grains are audible, two GrainKontrol wavetable exports and other loaded wavetables play, and settings survive saving and reopening; the Pitch Snap readout shows the snapped note.
-**Not yet reported by ear:** MIDI Pitch, Drone, Pitch Scale, Soft Grain Edges and the eight factory presets. **Not possible:** an A/B against the hardware (the owner does not have a Beads module).
+Earlier confirmations (0.1.0, "Unofficial Beads", M4 Mac mini and Intel Mac): it loads and works; MIDI-gated grains work (Instrument slot plus Side Chain routing); in synth mode the grains are audible, two GrainKontrol wavetable exports and other loaded wavetables play, and settings survive saving and reopening; the Pitch Snap readout shows the snapped note; MIDI Pitch, Drone and Pitch Scale work (29 Nov).
+**Not yet reported by ear:** Soft Grain Edges and the eight factory presets. **Open:** Dirty tape and Clean tape give no wet sound in Audio In mode (see "Observed, not explained"). **Not possible:** an A/B against the hardware (the owner does not have a Beads module).
 The detailed lists of what the automated tests cover are further down.
 
 ## Easiest: let GitHub build it

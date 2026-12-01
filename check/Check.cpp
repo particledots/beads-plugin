@@ -104,11 +104,12 @@ static juce::StringArray dumpLayout (BeadsAudioProcessor& proc)
     for (auto* p : allParams (proc))
     {
         const auto& r = p->getNormalisableRange();
-        auto num = [] (float v, int places) { return juce::String (v == 0.0f ? 0.0f : v, places); };   // never "-0.000000"
+        // rounded to 4 places (a default such as 0 can come out as -0.000001 from the float conversion on another machine)
+        auto num = [] (float v, int places) { const double r = std::round ((double) v * 10000.0) / 10000.0; return juce::String (r == 0.0 ? 0.0 : r, places); };
         juce::String line;
         line << i++ << " " << p->paramID << " v" << p->getVersionHint() << " | " << p->getName (100)
              << " | range " << num (r.start, 4) << ".." << num (r.end, 4) << " step " << num (r.interval, 4)
-             << " | default " << num (p->convertFrom0to1 (p->getDefaultValue()), 6);
+             << " | default " << num (p->convertFrom0to1 (p->getDefaultValue()), 4);
         if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (p)) line << " | choices " << c->choices.joinIntoString (";");
         if (dynamic_cast<juce::AudioParameterBool*> (p) != nullptr) line << " | switch";
         lines.add (line);
